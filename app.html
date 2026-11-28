@@ -1424,7 +1424,7 @@ async function renderBrowseOfficePanel() {
       <label class="row" style="cursor:pointer;display:flex;align-items:center;gap:10px;">
         <input type="checkbox" class="browseOfficeCb" value="${o.id}" ${browseSelectedOfficeIds.has(o.id) ? 'checked' : ''} onchange="toggleBrowseOfficeSelection('${o.id}', this.checked)">
         <div class="mid">
-          <div class="who">${o.name}</div>
+          <div class="who" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);" title="View ${o.name.replace(/"/g, '&quot;')}'s profile" onclick="event.preventDefault();event.stopPropagation();viewOfficeDetail('${o.id}')">${o.name.replace(/</g, '&lt;')}</div>
           <div class="what">${count ? `${count} open slot${count === 1 ? '' : 's'}` : 'No open slots right now'}</div>
         </div>
       </label>`;
