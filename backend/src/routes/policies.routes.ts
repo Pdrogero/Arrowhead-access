@@ -6,9 +6,45 @@
 import { Router } from 'express';
 import { PrismaClient, SlotStatus } from '@prisma/client';
 import { requireAuth } from '../auth/auth.guard';
+import { sendEmail, emailLogoHeader, emailLoginButton } from '../email';
 
 const prisma = new PrismaClient();
 const router = Router();
+
+// Emails every rep who already has a relationship with this office (has
+// booked a visit here before, or has it saved under their Favorites) that
+// the office just changed its Visit Policies — mirrors the RxVantage-style
+// "has updated their in-person visit policy" alert, so a rep doesn't show
+// up to find the rules changed out from under them. Best-effort: a failure
+// here never blocks the office's policy save.
+async function notifyRepsOfPolicyChange(locationId: string) {
+  try {
+    const location = await prisma.location.findUnique({ where: { id: locationId } });
+    if (!location) return;
+
+    const reps = await prisma.rep.findMany({
+      where: {
+        OR: [
+          { bookings: { some: { slot: { locationId } } } },
+          { favoriteLocations: { some: { locationId } } },
+        ],
+      },
+      select: { email: true },
+    });
+    if (!reps.length) return;
+
+    const html = `${emailLogoHeader()}
+      <p><strong>${location.name}</strong> has updated their in-person visit policy.</p>
+      <p>Please take a moment to review the guidelines before visiting the office.</p>
+      ${emailLoginButton('View in-person visit policy')}`;
+
+    reps.forEach(rep => {
+      sendEmail({ to: rep.email, subject: `${location.name} has updated their in-person visit policy`, html }).catch(() => {});
+    });
+  } catch (err) {
+    console.error('Failed to notify reps of policy change:', err);
+  }
+}
 
 // --- Get office policy --------------------------------------------------
 router.get('/', requireAuth, async (req, res) => {
@@ -42,6 +78,13 @@ router.post('/', requireAuth, async (req, res) => {
 
     const { maxVisitsPerRepPerMonth, maxVisitsPerCompanyPerMonth, maxMealsPerTypePerRepPerMonth, confirmationDeadline, closedDays, generalAllergyNotes } = req.body;
 
+    // This same save also fires silently every time an office posts a slot
+    // (the Post Slot screen's "Save All" re-sends Visit Policies alongside
+    // it, whether or not anything on it actually changed) — so reps are
+    // only notified below when something rep-visible actually differs from
+    // what was already saved, not on every unrelated slot post.
+    const existingPolicy = await prisma.officePolicy.findUnique({ where: { locationId: staff.locationId } });
+
     const policy = await prisma.officePolicy.upsert({
       where: { locationId: staff.locationId },
       update: {
@@ -69,6 +112,16 @@ router.post('/', requireAuth, async (req, res) => {
         generalAllergyNotes: generalAllergyNotes || null,
       },
     });
+
+    const policyChanged = !existingPolicy || [
+      'maxVisitsPerRepPerMonth',
+      'maxVisitsPerCompanyPerMonth',
+      'maxMealsPerTypePerRepPerMonth',
+      'confirmationDeadline',
+      'generalAllergyNotes',
+    ].some(field => (existingPolicy as any)[field] !== (policy as any)[field])
+      || JSON.stringify([...existingPolicy.closedDays].sort()) !== JSON.stringify([...policy.closedDays].sort());
+    if (policyChanged) notifyRepsOfPolicyChange(staff.locationId);
 
     res.json(policy);
   } catch (err) {
