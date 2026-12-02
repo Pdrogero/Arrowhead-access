@@ -2090,7 +2090,7 @@ async function loadOfficeSearchFallback(query) {
     ]);
     if (!document.getElementById('officeSearchFallback')) return;
     if (matches.length) {
-      box.innerHTML = matches.map(m => `<div style="margin-top:8px;"><strong>${m.name.replace(/</g, '&lt;')}</strong> is on Arrowhead Access (${m.address.replace(/</g, '&lt;')}), but has no open slots posted right now.</div>`).join('');
+      box.innerHTML = matches.map(m => `<div style="margin-top:8px;"><strong style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);" onclick="viewOfficeDetail('${m.id}')">${m.name.replace(/</g, '&lt;')}</strong> is on Arrowhead Access (${m.address.replace(/</g, '&lt;')}), but has no open slots posted right now.</div>`).join('');
       return;
     }
     // Already asked to be notified about this exact office name — show that
