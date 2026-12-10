@@ -24,6 +24,15 @@ export function emailLoginButton(label = 'Log in to Arrowhead Access'): string {
   return `<p><a href="${appUrl}/app.html" style="display:inline-block;background:#2E6F5E;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600;">${label}</a></p>`;
 }
 
+// A secondary, lower-emphasis button that deep-links straight into the
+// in-app support form (app.html's "Help" screen) instead of just the login
+// page — so an email offering help is actually one click, not "log in and
+// go find Help yourself."
+export function emailHelpButton(label = 'Get help / contact support'): string {
+  const appUrl = process.env.APP_URL || 'https://arrowheadaccess.com';
+  return `<p><a href="${appUrl}/app.html?help=1" style="display:inline-block;background:#F0F0EE;color:#16241F;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600;">${label}</a></p>`;
+}
+
 // Where the "someone new signed up" pings below go — override with the
 // ADMIN_NOTIFICATION_EMAIL env var if that should ever move off Paul's inbox.
 export function notifyAdmin(subject: string, html: string) {

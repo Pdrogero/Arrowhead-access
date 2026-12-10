@@ -148,6 +148,10 @@ model Location {
   // office has zero upcoming slots, even one that was active before and
   // let its calendar go empty again.
   emptyCalendarReminderWeek   String?
+  // Set once the one-time "thank you for signing up" email has gone out,
+  // a week after this location joined — sent to every staff login at the
+  // location, regardless of activity, so the daily cron never sends it twice.
+  thankYouReminderSent        Boolean  @default(false)
 
   // Private token embedded in this location's calendar subscription URL, so
   // Google/Apple/Outlook can fetch its booked-visits .ics feed without
@@ -460,6 +464,10 @@ model Rep {
   // number, or any specialty/product — nudges them to finish their profile
   // so offices know who they're working with. Same one-time cadence.
   profileReminder2dSent Boolean            @default(false)
+  // Set once the one-time "thank you for signing up" email has gone out,
+  // a week after this rep joined — sent regardless of activity, so the
+  // daily cron never sends it twice.
+  thankYouReminderSent Boolean             @default(false)
   // "2026-09" style key for the month the new-month booking-reminder email
   // was last sent, so the daily cron only sends it once per month.
   lastMonthlyReminderMonth String?
