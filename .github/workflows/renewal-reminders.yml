@@ -60,3 +60,7 @@ jobs:
         run: |
           curl -sS -f -X POST "https://arrowhead-access-api.onrender.com/api/profile/check-profile-reminders" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
+      - name: Trigger thank-you reminder check
+        run: |
+          curl -sS -f -X POST "https://arrowhead-access-api.onrender.com/api/auth/check-thank-you-reminders" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"

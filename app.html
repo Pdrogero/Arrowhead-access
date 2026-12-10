@@ -7526,6 +7526,7 @@ const teammateInviteParam = new URLSearchParams(window.location.search).get('tea
 const officeInviteParam = new URLSearchParams(window.location.search).get('officeInvite');
 const officeInviteNameParam = new URLSearchParams(window.location.search).get('officeName');
 const openSlotsParam = new URLSearchParams(window.location.search).get('openSlots');
+const helpParam = new URLSearchParams(window.location.search).get('help');
 const staffInviteParam = new URLSearchParams(window.location.search).get('staffInvite');
 const staffInviteTokenParam = new URLSearchParams(window.location.search).get('token');
 if (resetTokenParam) {
@@ -7545,7 +7546,8 @@ if (resetTokenParam) {
       state.me = { id: me.sub, role: me.role === 'office_admin' ? 'ADMIN' : 'STAFF', locationId: me.locationId };
       state.role = 'office';
     }
-    state.screen = (me.role === 'rep' && openSlotsParam === '1') ? 'browseSlots' : 'dashboard';
+    state.screen = helpParam === '1' ? 'contactSupport' : (me.role === 'rep' && openSlotsParam === '1') ? 'browseSlots' : 'dashboard';
+    if (state.screen === 'contactSupport') { state.supportSent = false; state.formErr = null; }
     render();
   }).catch(() => {
     localStorage.removeItem('token');

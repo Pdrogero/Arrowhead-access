@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { JwtPayload } from '../auth/auth.types';
-import { sendEmail, emailLogoHeader, emailLoginButton, notifyAdmin } from '../email';
+import { sendEmail, emailLogoHeader, emailLoginButton, emailHelpButton, notifyAdmin } from '../email';
 import { requireAuth, requireRole } from '../auth/auth.guard';
 import { verifyTurnstile } from '../turnstile';
 
@@ -849,6 +849,58 @@ router.post('/check-inactivity-reminders', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not check inactivity reminders' });
+  }
+});
+
+// --- Daily check: one-time "thank you for signing up" email, a week ------
+// after signup, to every rep and every office location — regardless of
+// activity, unlike the inactivity nudge above. Includes a direct link into
+// the in-app support form in case they have questions or need a hand.
+const THANK_YOU_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
+
+router.post('/check-thank-you-reminders', async (req, res) => {
+  if (req.headers['x-cron-secret'] !== process.env.CRON_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const cutoff = new Date(Date.now() - THANK_YOU_DELAY_MS);
+
+    const reps = await prisma.rep.findMany({
+      where: { thankYouReminderSent: false, createdAt: { lte: cutoff } },
+    });
+    for (const rep of reps) {
+      sendEmail({
+        to: rep.email,
+        subject: 'Thanks for joining Arrowhead Access!',
+        html: `${emailLogoHeader()}<p>Hi ${rep.name.split(' ')[0]},</p><p>It's been a week since you joined Arrowhead Access — thank you for signing up! We hope you're finding it easy to browse open visit slots and connect with offices.</p><p>If you have any questions or need a hand with anything, we're happy to help — just reach out anytime.</p>${emailLoginButton()}${emailHelpButton()}`,
+      }).catch(() => {});
+    }
+    if (reps.length) {
+      await prisma.rep.updateMany({ where: { id: { in: reps.map(r => r.id) } }, data: { thankYouReminderSent: true } });
+    }
+
+    const locations = await prisma.location.findMany({
+      where: { thankYouReminderSent: false, createdAt: { lte: cutoff } },
+      include: { staff: true },
+    });
+    let officeRemindersSent = 0;
+    for (const location of locations) {
+      for (const staff of location.staff) {
+        sendEmail({
+          to: staff.email,
+          subject: 'Thanks for joining Arrowhead Access!',
+          html: `${emailLogoHeader()}<p>Hi there,</p><p>It's been a week since <strong>${location.name}</strong> joined Arrowhead Access — thank you for signing up! We hope posting open slots and connecting with reps has been easy so far.</p><p>If you have any questions or need a hand with anything, we're happy to help — just reach out anytime.</p>${emailLoginButton()}${emailHelpButton()}`,
+        }).catch(() => {});
+      }
+      await prisma.location.update({ where: { id: location.id }, data: { thankYouReminderSent: true } });
+      officeRemindersSent++;
+    }
+
+    res.json({ repRemindersSent: reps.length, officeRemindersSent });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not check thank-you reminders' });
   }
 });
 
