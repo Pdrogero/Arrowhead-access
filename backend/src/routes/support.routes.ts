@@ -21,7 +21,12 @@ const CATEGORY_LABELS: Record<string, string> = {
 router.post('/contact', requireAuth, async (req, res) => {
   try {
     const category = typeof req.body.category === 'string' ? req.body.category : 'OTHER';
+    // Only meaningful for OTHER — the other categories are already
+    // descriptive enough on their own that a free-text subject would just
+    // be a second copy of the category label.
+    const subject = typeof req.body.subject === 'string' ? req.body.subject.trim().slice(0, 150) : '';
     const message = String(req.body.message || '').trim();
+    if (category === 'OTHER' && !subject) return res.status(400).json({ error: 'Please give your question a subject' });
     if (!message) return res.status(400).json({ error: 'Please describe your question or issue' });
 
     let name: string;
@@ -41,11 +46,12 @@ router.post('/contact', requireAuth, async (req, res) => {
     }
 
     const categoryLabel = CATEGORY_LABELS[category] || CATEGORY_LABELS.OTHER;
+    const emailSubjectLine = subject ? `[Support] ${subject} — ${name}` : `[Support] ${categoryLabel} — ${name}`;
 
     await sendEmail({
       to: SUPPORT_EMAIL,
-      subject: `[Support] ${categoryLabel} — ${name}`,
-      html: `${emailLogoHeader()}<p><strong>${name}</strong> (${email}) — ${context}</p><p><strong>Category:</strong> ${categoryLabel}</p><p><strong>Message:</strong></p><p>${message.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`,
+      subject: emailSubjectLine,
+      html: `${emailLogoHeader()}<p><strong>${name}</strong> (${email}) — ${context}</p><p><strong>Category:</strong> ${categoryLabel}</p>${subject ? `<p><strong>Subject:</strong> ${subject.replace(/</g, '&lt;')}</p>` : ''}<p><strong>Message:</strong></p><p>${message.replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`,
       replyTo: email,
     });
 
