@@ -989,33 +989,53 @@ function screenContactSupport() {
       <h1>Contact Support</h1>
       <p class="sub">Have a question or run into an issue? Send us a message and we'll get back to you by email.</p>
       <div class="card">
-        ${state.formErr ? `<div class="msg err">${state.formErr}</div>` : ''}
         ${state.supportSent ? `<div class="msg ok">Thanks — your message was sent. We'll get back to you by email soon.</div>` : `
           <label style="font-size:13px;font-weight:600;margin-bottom:6px;display:block;">What's this about?</label>
-          <select id="supportCategory" style="margin-bottom:12px;">
+          <select id="supportCategory" style="margin-bottom:12px;" onchange="toggleSupportSubjectField()">
             ${SUPPORT_CATEGORY_OPTIONS.map(o => `<option value="${o.value}">${o.label}</option>`).join('')}
           </select>
+          <div id="supportSubjectField" style="display:none;">
+            <label style="font-size:13px;font-weight:600;margin-bottom:6px;display:block;">Subject</label>
+            <input id="supportSubject" type="text" placeholder="A short subject for your question" style="margin-bottom:12px;">
+          </div>
           <label style="font-size:13px;font-weight:600;margin-bottom:6px;display:block;">Your message</label>
           <p style="font-size:12px;color:var(--slate);margin:0 0 6px;">Please be as specific as possible — include names, dates, or booking details where relevant, so we can help faster.</p>
           <textarea id="supportMessage" rows="6" placeholder="Tell us what's going on..." style="width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:15px;margin-bottom:12px;font-family:inherit;"></textarea>
+          <div id="supportFormErr"></div>
           <button class="primary" onclick="submitSupportRequest()">Send message</button>
         `}
       </div>
     </div>`;
 }
 
+window.toggleSupportSubjectField = function() {
+  const field = document.getElementById('supportSubjectField');
+  if (field) field.style.display = document.getElementById('supportCategory').value === 'OTHER' ? 'block' : 'none';
+};
+
 window.submitSupportRequest = async function() {
+  const errBox = document.getElementById('supportFormErr');
   const category = document.getElementById('supportCategory').value;
+  const subject = document.getElementById('supportSubject').value.trim();
   const message = document.getElementById('supportMessage').value.trim();
-  if (!message) {
-    setState({ formErr: 'Please describe your question or issue' });
+  // Writes the error inline instead of going through setState — setState
+  // re-renders the whole screen from scratch, which would reset the
+  // category select (and hide the subject field again) and clear whatever
+  // was already typed, right when the rep/office most needs it kept.
+  if (category === 'OTHER' && !subject) {
+    errBox.innerHTML = '<div class="msg err" style="margin:0 0 12px;">Please give your question a subject</div>';
     return;
   }
+  if (!message) {
+    errBox.innerHTML = '<div class="msg err" style="margin:0 0 12px;">Please describe your question or issue</div>';
+    return;
+  }
+  errBox.innerHTML = '';
   try {
-    await api('/api/support/contact', { method: 'POST', body: JSON.stringify({ category, message }) });
-    setState({ formErr: null, supportSent: true });
+    await api('/api/support/contact', { method: 'POST', body: JSON.stringify({ category, subject, message }) });
+    setState({ supportSent: true });
   } catch (err) {
-    setState({ formErr: err.message });
+    errBox.innerHTML = `<div class="msg err" style="margin:0 0 12px;">${err.message}</div>`;
   }
 };
 
