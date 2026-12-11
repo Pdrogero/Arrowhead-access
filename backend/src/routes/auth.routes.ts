@@ -7,9 +7,10 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { JwtPayload } from '../auth/auth.types';
-import { sendEmail, emailLogoHeader, emailLoginButton, emailHelpButton, notifyAdmin } from '../email';
+import { sendEmail, emailLogoHeader, emailLoginButton, notifyAdmin } from '../email';
 import { requireAuth, requireRole } from '../auth/auth.guard';
 import { verifyTurnstile } from '../turnstile';
+import { thankYouRepHtml, thankYouOfficeHtml } from '../emailTemplates/thankYouReminder';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -873,7 +874,7 @@ router.post('/check-thank-you-reminders', async (req, res) => {
       sendEmail({
         to: rep.email,
         subject: 'Thanks for joining Arrowhead Access!',
-        html: `${emailLogoHeader()}<p>Hi ${rep.name.split(' ')[0]},</p><p>It's been a week since you joined Arrowhead Access — thank you for signing up! We hope you're finding it easy to browse open visit slots and connect with offices.</p><p>If you have any questions or need a hand with anything, we're happy to help — just reach out anytime.</p>${emailLoginButton()}${emailHelpButton()}`,
+        html: thankYouRepHtml(rep.name.split(' ')[0]),
       }).catch(() => {});
     }
     if (reps.length) {
@@ -890,7 +891,7 @@ router.post('/check-thank-you-reminders', async (req, res) => {
         sendEmail({
           to: staff.email,
           subject: 'Thanks for joining Arrowhead Access!',
-          html: `${emailLogoHeader()}<p>Hi there,</p><p>It's been a week since <strong>${location.name}</strong> joined Arrowhead Access — thank you for signing up! We hope posting open slots and connecting with reps has been easy so far.</p><p>If you have any questions or need a hand with anything, we're happy to help — just reach out anytime.</p>${emailLoginButton()}${emailHelpButton()}`,
+          html: thankYouOfficeHtml(location.name),
         }).catch(() => {});
       }
       await prisma.location.update({ where: { id: location.id }, data: { thankYouReminderSent: true } });
