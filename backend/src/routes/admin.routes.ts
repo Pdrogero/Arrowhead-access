@@ -11,6 +11,7 @@ import { Router } from 'express';
 import { foundingSpotsSummary, backfillAutoDeclinedNoResponse, noPlanReminderSummary, platformFeedbackReport } from '../adminCleanup';
 import { sendEmail } from '../email';
 import { firstNameOf, pickAPlanReminderHtml } from '../emailTemplates/pickAPlanReminder';
+import { thankYouRepHtml, thankYouOfficeHtml } from '../emailTemplates/thankYouReminder';
 
 const router = Router();
 
@@ -48,6 +49,40 @@ router.get('/send-pick-a-plan-preview', async (req, res) => {
     const sent = await sendEmail({ to, subject: '[TEST] Your free trial is waiting on Arrowhead Access', html });
     if (!sent) return res.status(502).type('text/html').send(adminResultPage('sendEmail() returned false — check RESEND_API_KEY and server logs.'));
     res.type('text/html').send(adminResultPage(`Sent to ${to}.`));
+  } catch (err) {
+    console.error(err);
+    res.status(500).type('text/html').send(adminResultPage(`Error sending preview email: ${err instanceof Error ? err.message : String(err)}`));
+  }
+});
+
+// One-off: sends a test copy of the one-week "thank you for signing up"
+// email (thankYouRepHtml / thankYouOfficeHtml, the same shared templates
+// check-thank-you-reminders sends to real reps/offices) so the live
+// version — including the "Get help" mailto: button — can be previewed
+// anytime without waiting 7 days for the cron. Defaults to the admin's own
+// inbox so a bare hit of the URL can't be used to spam an arbitrary address.
+router.get('/send-thank-you-preview', async (req, res) => {
+  const secret = process.env.ADMIN_SECRET;
+  if (!secret || req.query.secret !== secret) return res.status(404).end();
+  try {
+    const to = typeof req.query.to === 'string' && req.query.to.trim() ? req.query.to.trim() : 'pdrogero@gmail.com';
+    if (!SIMPLE_EMAIL_RE.test(to)) return res.status(400).type('text/html').send(adminResultPage('Invalid "to" address'));
+    const role = req.query.role === 'office' ? 'office' : 'rep';
+    const testDisclaimer = `<p style="font-size:12.5px;color:#6b7280;margin-top:16px;">TEST SEND — this is a preview of the live thank-you email, not a real one about your own account.</p>`;
+
+    const html = role === 'office'
+      ? thankYouOfficeHtml(
+          typeof req.query.name === 'string' && req.query.name.trim() ? req.query.name.trim() : 'Anastasia Medical Group',
+          testDisclaimer
+        )
+      : thankYouRepHtml(
+          firstNameOf(typeof req.query.name === 'string' && req.query.name.trim() ? req.query.name.trim() : 'Jake'),
+          testDisclaimer
+        );
+
+    const sent = await sendEmail({ to, subject: '[TEST] Thanks for joining Arrowhead Access!', html });
+    if (!sent) return res.status(502).type('text/html').send(adminResultPage('sendEmail() returned false — check RESEND_API_KEY and server logs.'));
+    res.type('text/html').send(adminResultPage(`Sent (${role} version) to ${to}.`));
   } catch (err) {
     console.error(err);
     res.status(500).type('text/html').send(adminResultPage(`Error sending preview email: ${err instanceof Error ? err.message : String(err)}`));
